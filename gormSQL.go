@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"time"
@@ -23,6 +25,11 @@ type Usr struct {
 
 func (u Usr) TableName() string {
 	return "users"
+}
+
+type Account struct {
+	ID           int64  `json:"id"`
+	BalanceCents uint64 `json:"balance_cents"`
 }
 
 func startServer() {
@@ -149,7 +156,7 @@ func startServer() {
 			w.Write([]byte("user not found"))
 			return
 		}
-		w.Write([]byte("修改成功")) // 自动设置 status 200 
+		w.Write([]byte("修改成功")) // 自动设置 status 200
 	})
 
 	// 4. 查询列表
@@ -179,7 +186,59 @@ func startServer() {
 			w.Write([]byte("user not found"))
 			return
 		}
-		w.Write([]byte("删除成功")) // 自动设置 status 200 
+		w.Write([]byte("删除成功")) // 自动设置 status 200
+	})
+
+	// 转账
+	// POST /transfer
+	mux.HandleFunc("POST /transfer", func(w http.ResponseWriter, r *http.Request) {
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+		decoder.DisallowUnknownFields()
+
+		var in TransferInput
+		err := decoder.Decode(&in)
+		if err != nil {
+			http.Error(w, "invalid JSON", http.StatusBadRequest)
+			return
+		}
+
+		if in.Cents <= 0 || in.FromID <= 0 || in.ToID <= 0 || in.FromID == in.ToID {
+			http.Error(w, "invalid transfer", http.StatusBadRequest)
+			return
+		}
+
+		err = db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+			// 使用数据库表达式原子扣款，余额不足时不会更新。
+			result := tx.Model(&Account{}).
+				Where("id = ? AND balance_cents >= ?", in.FromID, in.Cents).
+				Update("balance_cents", gorm.Expr("balance_cents - ?", in.Cents))
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected != 1 {
+				return errors.New("insufficient balance or account missing")
+			}
+
+			result = tx.Model(&Account{}).
+				Where("id = ?", in.ToID).
+				Update("balance_cents", gorm.Expr("balance_cents + ?", in.Cents))
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected != 1 {
+				return errors.New("target account missing")
+			}
+
+			// 返回 nil 自动提交；返回错误则回滚，包括前面已完成的扣款。
+			return nil
+		})
+
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("转账成功"))
 	})
 
 	log.Println("HTTP server listening on 127.0.0.1:8080")

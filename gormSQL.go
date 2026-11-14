@@ -32,6 +32,11 @@ type Account struct {
 	BalanceCents uint64 `json:"balance_cents"`
 }
 
+var (
+	ErrSourceAccountOrFunds  = errors.New("余额不足或者源账户不存在")
+	ErrTargetAccountNotFound = errors.New("目标账户不存在")
+)
+
 func startServer() {
 	log.Println("using gorm ...")
 
@@ -202,6 +207,7 @@ func startServer() {
 			return
 		}
 
+		// 校验输入
 		if in.Cents <= 0 || in.FromID <= 0 || in.ToID <= 0 || in.FromID == in.ToID {
 			http.Error(w, "invalid transfer", http.StatusBadRequest)
 			return
@@ -209,34 +215,43 @@ func startServer() {
 
 		err = db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
 			// 使用数据库表达式原子扣款，余额不足时不会更新。
-			result := tx.Model(&Account{}).
+			accontsDB := gorm.G[Account](tx)
+			rows, err := accontsDB.
 				Where("id = ? AND balance_cents >= ?", in.FromID, in.Cents).
-				Update("balance_cents", gorm.Expr("balance_cents - ?", in.Cents))
-			if result.Error != nil {
-				return result.Error
+				Update(r.Context(), "balance_cents", gorm.Expr("balance_cents - ?", in.Cents))
+			if err != nil {
+				return err
 			}
-			if result.RowsAffected != 1 {
-				return errors.New("insufficient balance or account missing")
+			if rows != 1 {
+				return ErrSourceAccountOrFunds
 			}
 
-			result = tx.Model(&Account{}).
+			rows, err = accontsDB.
 				Where("id = ?", in.ToID).
-				Update("balance_cents", gorm.Expr("balance_cents + ?", in.Cents))
-			if result.Error != nil {
-				return result.Error
+				Update(r.Context(), "balance_cents", gorm.Expr("balance_cents + ?", in.Cents))
+			if err != nil {
+				return err
 			}
-			if result.RowsAffected != 1 {
-				return errors.New("target account missing")
+			if rows != 1 {
+				return ErrTargetAccountNotFound
 			}
 
 			// 返回 nil 自动提交；返回错误则回滚，包括前面已完成的扣款。
 			return nil
 		})
-
 		if err != nil {
-			writeError(w, err)
+			switch {
+			case errors.Is(err, ErrSourceAccountOrFunds):
+				http.Error(w, err.Error(), http.StatusConflict)
+			case errors.Is(err, ErrTargetAccountNotFound):
+				http.Error(w, err.Error(), http.StatusNotFound)
+			default:
+				writeError(w, err)
+			}
+			
 			return
 		}
+
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("转账成功"))
 	})

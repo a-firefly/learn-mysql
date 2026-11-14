@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"gorm.io/driver/mysql"
@@ -287,6 +288,28 @@ func startServer() {
 		writeJSON(w, http.StatusOK, account)
 	})
 	// 获取多个账户信息
+	// 例如：GET /accounts/batch?ids=1,2,3,4,5
+	mux.HandleFunc("GET /accounts/batch", func(w http.ResponseWriter, r *http.Request) {
+		var ids []int64
+		for _, value := range strings.Split(r.URL.Query().Get("ids"), ",") {
+			id, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+			if err != nil || id <= 0 {
+				http.Error(w, "ids must be a comma-separated list of positive integers", http.StatusBadRequest)
+				return
+			}
+			ids = append(ids, id)
+		}
+
+		list, err := accountsDB.
+			Where("id IN ?", ids).
+			Order("id DESC").
+			Find(r.Context())
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, list)
+	})
 	// 给指定账户加钱
 	// 给指定账户扣钱
 

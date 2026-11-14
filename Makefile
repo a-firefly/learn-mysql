@@ -3,9 +3,12 @@
 BASE_URL ?= http://127.0.0.1:8080
 CURL := curl -w '\nstatus: %{http_code}\n'
 ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
+empty :=
+space := $(empty) $(empty)
+comma := ,
 
 # 把这些目标声明为伪目标，告诉 make：它们是要执行的命令，不代表需要生成的同名文件，每次调用都应执行。
-.PHONY: list user create update delete transfer acc-list account
+.PHONY: list user create update delete transfer acc-list account acc-batch
 
 list:
 	$(CURL) $(BASE_URL)/users
@@ -36,6 +39,9 @@ acc-list:
 
 account:
 	$(CURL) $(BASE_URL)/accounts/$(word 1,$(ARGS))
+
+acc-batch:
+	$(CURL) '$(BASE_URL)/accounts/batch?ids=$(subst $(space),$(comma),$(strip $(ARGS)))'
 
 # Treat positional arguments as no-op targets after the requested command.
 ifneq ($(strip $(ARGS)),)

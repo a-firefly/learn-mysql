@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"gorm.io/driver/mysql"
@@ -248,7 +249,7 @@ func startServer() {
 			default:
 				writeError(w, err)
 			}
-			
+
 			return
 		}
 
@@ -256,6 +257,49 @@ func startServer() {
 		w.Write([]byte("转账成功"))
 	})
 
+	/* 账户表相关操作 */
+	accountsDB := gorm.G[Account](db)
+	// 获取账户列表
+	mux.HandleFunc("GET /accounts", func(w http.ResponseWriter, r *http.Request) {
+		list, err := accountsDB.
+			Order("id DESC").
+			Limit(10).
+			Find(r.Context())
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, list)
+	})
+	// 获取单个账户信息
+	mux.HandleFunc("GET /accounts/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := parseAccID(w, r)
+		if !ok {
+			return
+		}
+		account, err := accountsDB.
+			Where("id = ?", id).
+			First(r.Context())
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, account)
+	})
+	// 获取多个账户信息
+	// 给指定账户加钱
+	// 给指定账户扣钱
+
 	log.Println("HTTP server listening on 127.0.0.1:8080")
 	log.Fatal(http.ListenAndServe("127.0.0.1:8080", mux))
+}
+
+func parseAccID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Error(w, "invalid account id", http.StatusBadRequest)
+		return 0, false
+	}
+
+	return id, true
 }

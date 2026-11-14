@@ -34,6 +34,12 @@ type Account struct {
 	BalanceCents uint64 `json:"balance_cents"`
 }
 
+// 存/取的输入参数
+type SaveDrawInput struct {
+	ID    int64 `json:"id"`
+	Cents int64 `json:"cents"`
+}
+
 var (
 	ErrSourceAccountOrFunds  = errors.New("余额不足或者源账户不存在")
 	ErrTargetAccountNotFound = errors.New("目标账户不存在")
@@ -310,8 +316,76 @@ func startServer() {
 		}
 		writeJSON(w, http.StatusOK, list)
 	})
-	// 给指定账户加钱
-	// 给指定账户扣钱
+	// 给指定账户存钱
+	mux.HandleFunc("PUT /accounts/save", func(w http.ResponseWriter, r *http.Request) {
+
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10))
+		decoder.DisallowUnknownFields()
+
+		var in SaveDrawInput
+		err := decoder.Decode(&in)
+		if err != nil {
+			http.Error(w, "invalid JSON", http.StatusBadRequest)
+			return
+		}
+
+		// 校验输入
+		if in.Cents <= 0 || in.ID <= 0 {
+			http.Error(w, "invalid param", http.StatusBadRequest)
+			return
+		}
+
+		rows, err := accountsDB.
+			Where("id = ?", in.ID).
+			Update(r.Context(), "balance_cents", gorm.Expr("balance_cents + ?", in.Cents))
+
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+
+		if rows != 1 {
+			http.Error(w, "账户不存在", http.StatusNotFound)
+			return
+		}
+
+		w.Write([]byte("存款成功"))
+	})
+	// 给指定账户取钱
+	mux.HandleFunc("PUT /accounts/draw", func(w http.ResponseWriter, r *http.Request) {
+
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10))
+		decoder.DisallowUnknownFields()
+
+		var in SaveDrawInput
+		err := decoder.Decode(&in)
+		if err != nil {
+			http.Error(w, "invalid JSON", http.StatusBadRequest)
+			return
+		}
+
+		// 校验输入
+		if in.Cents <= 0 || in.ID <= 0 {
+			http.Error(w, "invalid param", http.StatusBadRequest)
+			return
+		}
+
+		rows, err := accountsDB.
+			Where("id = ? AND balance_cents >= ?", in.ID, in.Cents).
+			Update(r.Context(), "balance_cents", gorm.Expr("balance_cents - ?", in.Cents))
+
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+
+		if rows != 1 {
+			http.Error(w, "账户不存在或者余额不足", http.StatusNotFound)
+			return
+		}
+
+		w.Write([]byte("取款成功"))
+	})
 
 	log.Println("HTTP server listening on 127.0.0.1:8080")
 	log.Fatal(http.ListenAndServe("127.0.0.1:8080", mux))

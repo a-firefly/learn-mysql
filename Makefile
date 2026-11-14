@@ -43,6 +43,16 @@ account:
 acc-batch:
 	$(CURL) '$(BASE_URL)/accounts/batch?ids=$(subst $(space),$(comma),$(strip $(ARGS)))'
 
+acc-save:
+	$(CURL) -X PUT $(BASE_URL)/accounts/save \
+		-H 'Content-Type: application/json' \
+		-d '{"id":$(word 1,$(ARGS)),"cents":$(word 2,$(ARGS))}'
+
+acc-draw:
+	$(CURL) -X PUT $(BASE_URL)/accounts/draw \
+		-H 'Content-Type: application/json' \
+		-d '{"id":$(word 1,$(ARGS)),"cents":$(word 2,$(ARGS))}'
+
 # Treat positional arguments as no-op targets after the requested command.
 ifneq ($(strip $(ARGS)),)
 $(ARGS):

@@ -8,7 +8,7 @@ space := $(empty) $(empty)
 comma := ,
 
 # 把这些目标声明为伪目标，告诉 make：它们是要执行的命令，不代表需要生成的同名文件，每次调用都应执行。
-.PHONY: list user create update delete transfer acc-list account acc-batch
+.PHONY: list user create update delete transfer acc-list account acc-batch prod-create prod-update
 
 list:
 	$(CURL) $(BASE_URL)/users
@@ -52,6 +52,26 @@ acc-draw:
 	$(CURL) -X PUT $(BASE_URL)/accounts/draw \
 		-H 'Content-Type: application/json' \
 		-d '{"id":$(word 1,$(ARGS)),"cents":$(word 2,$(ARGS))}'
+
+
+prod-list:
+	$(CURL) $(BASE_URL)/products
+
+product:
+	$(CURL) $(BASE_URL)/products/$(word 1,$(ARGS))
+
+prod-create:
+	$(CURL) -X POST $(BASE_URL)/products \
+		-H 'Content-Type: application/json' \
+		-d '{"sku":"$(sku)","name":"$(name)","status":$(or $(status),0),"category_id":$(or $(category_id),0),"price_cents":$(or $(price_cents),0),"stock":$(or $(stock),0)}'
+
+prod-update:
+	$(CURL) -X PUT $(BASE_URL)/products/$(id) \
+		-H 'Content-Type: application/json' \
+		-d '{"sku":"$(sku)","name":"$(name)","status":$(or $(status),0),"category_id":$(or $(category_id),0),"price_cents":$(or $(price_cents),0),"stock":$(or $(stock),0)}'
+
+prod-delete:
+	$(CURL) -X DELETE $(BASE_URL)/products/$(word 1,$(ARGS))
 
 # Treat positional arguments as no-op targets after the requested command.
 ifneq ($(strip $(ARGS)),)

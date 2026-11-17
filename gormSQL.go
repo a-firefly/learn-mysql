@@ -59,6 +59,7 @@ func startServer() {
 	// 注册账户相关路由
 	handler.RegisterAccountsRoutes(mux, db)
 	// 注册商品相关路由
+	handler.RegisteProductRoutes(mux, db)
 
 	log.Println("HTTP server listening on 127.0.0.1:8080")
 	log.Fatal(http.ListenAndServe("127.0.0.1:8080", mux))

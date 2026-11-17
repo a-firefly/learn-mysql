@@ -20,13 +20,9 @@ type ProductInput struct {
 }
 
 func RegisteProductRoutes(mux *http.ServeMux, db *gorm.DB) {
-	/*
-		复用 usersDB 对 users 表进行增删改查
-		这些调用的条件不会互相累积。 泛型 API 的 Where、`Order` 等方法会返回新的链式对象，原来的 usersDB 保持不变：
-	*/
 	productDB := gorm.G[model.Product](db)
 
-	// 1. 创建 POST /users
+	// 1. 创建 POST /products
 	mux.HandleFunc("POST /products", func(w http.ResponseWriter, r *http.Request) {
 		in, err := httptool.ReadReqBody[ProductInput](w, r)
 		if err != nil {
@@ -59,7 +55,7 @@ func RegisteProductRoutes(mux *http.ServeMux, db *gorm.DB) {
 			return
 		}
 
-		httptool.WriteJSON(w, http.StatusOK, productDB)
+		httptool.WriteJSON(w, http.StatusOK, product)
 	})
 
 	// 2. 查询

@@ -12,7 +12,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
 )
-
+/* Go 的 main 包是程序入口，不能被其他包导入。 */
 func writeJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
@@ -27,7 +28,17 @@ func WriteError(w http.ResponseWriter, err error) {
 
 	var mysqlErr *mysql.MySQLError
 	if errors.As(err, &mysqlErr) && mysqlErr.Number == 1062 {
-		http.Error(w, "email already exists", http.StatusConflict)
+		// 兼容索引名前面带表名和不带表名的情况。
+		if strings.HasSuffix(mysqlErr.Message, ".uk_products_sku'") ||
+			strings.HasSuffix(mysqlErr.Message, "'uk_products_sku'") {
+			WriteJSON(w, http.StatusConflict, map[string]string{
+				"message": "SKU 已存在",
+				"field":   "sku",
+			})
+			return
+		}
+
+		http.Error(w, "item already exists", http.StatusConflict)
 		return
 	}
 

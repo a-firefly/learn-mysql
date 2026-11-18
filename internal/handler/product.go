@@ -44,11 +44,7 @@ func RegisteProductRoutes(mux *http.ServeMux, db *gorm.DB) {
 			PriceCents: in.PriceCents,
 			Stock:      in.Stock,
 		}
-		/*
-			&user 既提供输入，也接收回填结果:
-			输入：GORM 读取 user.Name、user.Email 等字段，插入数据库。
-			输出：GORM 将数据库生成的自增 ID 写回 user.ID，同时自动填充 CreatedAt
-		*/
+
 		err = productDB.Create(r.Context(), &product)
 		if err != nil {
 			httptool.WriteError(w, err)

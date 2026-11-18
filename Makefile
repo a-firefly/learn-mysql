@@ -73,6 +73,9 @@ prod-update:
 prod-delete:
 	$(CURL) -X DELETE $(BASE_URL)/products/$(word 1,$(ARGS))
 
+prod-batch:
+	$(CURL) -X POST $(BASE_URL)/products/batch
+
 # Treat positional arguments as no-op targets after the requested command.
 ifneq ($(strip $(ARGS)),)
 $(ARGS):

@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"learnmysql/internal/httptool"
 	"learnmysql/internal/model"
@@ -167,5 +169,49 @@ func RegisteProductRoutes(mux *http.ServeMux, db *gorm.DB) {
 			return
 		}
 		w.Write([]byte("删除成功")) // 自动设置 status 200
+	})
+
+	// 6. 批量创建数据
+	mux.HandleFunc("POST /products/batch", func(w http.ResponseWriter, r *http.Request) {
+
+		// 获取最大的 ID
+		var maxID uint64
+		err := productDB.Select("COALESCE(MAX(id), 0)").Scan(r.Context(), &maxID)
+
+		maxID += 1
+
+		if err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+
+		num := 5000
+		now := time.Now()
+		products := make([]model.Product, 0, num)
+
+		// 批量生成
+		for i := range num {
+			createdAt := now.Add(-time.Duration(6000 - i) * time.Minute)
+			item := model.Product {
+				SKU: fmt.Sprintf("sku-%06d", maxID + uint64(i)),
+				Name: fmt.Sprintf("product-%06d", maxID + uint64(i)),
+				CategoryID: uint64(i % 20 + 1),
+				Status: uint8(i % 3 + 1),
+				PriceCents: uint64(500 + i % 1000),
+				Stock: uint64(i % 300 + 1),
+				CreatedAt: createdAt,
+				UpdatedAt: createdAt,
+			}
+
+			products = append(products, item)
+		}
+
+		err = productDB.CreateInBatches(r.Context(), &products, num)
+		if err != nil {
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		
+		w.Write(fmt.Appendf(nil, "批量生成 %d 条产品成功", num)) // 自动设置 status 200
 	})
 }

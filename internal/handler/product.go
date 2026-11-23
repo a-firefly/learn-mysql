@@ -143,7 +143,12 @@ func RegisteProductRoutes(mux *http.ServeMux, db *gorm.DB) {
 
 	// 4. 查询列表
 	mux.HandleFunc("GET /products", func(w http.ResponseWriter, r *http.Request) {
-		list, err := productDB.Order("id DESC").Limit(10).Find(r.Context())
+		// list, err := productDB.Order("id DESC").Limit(10).Find(r.Context())
+		list, err := productDB.
+			Where("category_id = ? AND status = ?", 3, 2).
+			Order("created_at DESC").
+			Limit(20).
+			Find(r.Context())
 		if err != nil {
 			httptool.WriteError(w, err)
 			return

@@ -14,4 +14,5 @@ type Product struct {
 	Stock      uint64    `gorm:"not null;default:0"` // 库存
 	CreatedAt  time.Time `gorm:"not null;index:idx_product_category_status_created,priority:3,sort:desc"`
 	UpdatedAt  time.Time
+	Tag []Tag `gorm:"many2many:product_tags"`
 }
